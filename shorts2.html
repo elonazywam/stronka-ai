@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120d1f">
+<title>Shorts AI</title>
+<style>
+:root{--bg:#120d1f;--card:#1f1833;--card2:#2a2145;--line:#3a3060;--text:#f4f1ff;--muted:#a59fc4;--accent:#ff3d71;--ok:#22c55e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px}
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+header h1{font-size:19px;margin:0}header h1 span{color:var(--accent)}
+.view{display:none;padding:14px 16px}.view.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 5px}
+input,select,textarea{width:100%;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:16px;font-family:inherit}
+button{font-family:inherit;font-size:15px;border:0;border-radius:10px;padding:12px 14px;background:var(--card2);color:var(--text);cursor:pointer}
+button.main{background:var(--accent);color:#fff;font-weight:700;width:100%;margin-top:10px;font-size:17px;padding:15px}
+button:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.muted{color:var(--muted);font-size:14px;line-height:1.45}
+.log{font-size:14px;line-height:1.6;color:var(--muted)}
+.log b{color:var(--text)}
+video{width:100%;max-height:62vh;border-radius:12px;background:#000;display:block;margin:0 auto}
+canvas{display:none}
+.tag{display:inline-block;font-size:12px;padding:3px 9px;border-radius:20px;background:var(--card2);color:var(--muted);margin:0 4px 4px 0}
+.copy{white-space:pre-wrap;background:var(--card2);border-radius:10px;padding:10px;font-size:14px;margin:6px 0}
+.bar{height:10px;border-radius:5px;background:var(--accent)}
+.stat{margin:10px 0}.stat div:first-child{display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0c0816;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:10}
+nav button{flex:1;background:none;border-radius:0;padding:10px 0 12px;font-size:12px;color:var(--muted)}
+nav button b{display:block;font-size:21px;font-weight:400;margin-bottom:2px}
+nav button.on{color:var(--accent)}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--muted);border-top-color:var(--accent);border-radius:50%;animation:s 1s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes s{to{transform:rotate(360deg)}}
+#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:#05030a;border:1px solid var(--line);padding:10px 16px;border-radius:20px;font-size:14px;display:none;z-index:60;max-width:90vw;text-align:center}
+.vid h3{margin:0 0 4px;font-size:16px}
+.empty{text-align:center;color:var(--muted);padding:30px 10px}
+.check{display:flex;align-items:center;gap:10px;margin-top:10px}.check input{width:22px;height:22px}
+</style>
+</head>
+<body>
+<header><h1>Shorts <span>AI</span></h1></header>
+
+<section class="view on" id="v-dzis">
+  <div class="card">
+    <div id="plan" class="muted"></div>
+    <label>Temat filmiku</label>
+    <select id="catPick"><option value="auto">🤖 Niech AI wybierze (zalecane)</option></select>
+    <button class="main" id="makeBtn">🎬 Zrób dzisiejszy filmik</button>
+  </div>
+  <div class="card" id="logCard" style="display:none"><div class="log" id="log"></div></div>
+  <div id="result" style="display:none">
+    <div class="card">
+      <video id="out" controls playsinline></video>
+      <div class="row" style="margin-top:10px">
+        <button id="shareBtn" style="background:var(--accent);color:#fff;font-weight:700">📤 Wrzuć (YouTube / TikTok)</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="dlBtn">⬇ Zapisz w telefonie</button>
+        <button id="pubBtn">✅ Opublikowane</button>
+      </div>
+      <p class="muted" style="margin:10px 0 0">Na TikToku i YouTube zaznacz przy publikacji, że film zawiera treści AI.</p>
+    </div>
+    <div class="card">
+      <label style="margin-top:0">Tytuł</label><div class="copy" id="oTitle"></div><button data-copy="oTitle">📋 Kopiuj tytuł</button>
+      <label>Opis + hashtagi</label><div class="copy" id="oDesc"></div><button data-copy="oDesc">📋 Kopiuj opis</button>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="v-wyniki">
+  <div class="card">
+    <h3 style="margin:0 0 6px;font-size:16px">Co działa najlepiej</h3>
+    <div id="stats"></div>
+    <button class="main" id="analyzeBtn" style="background:var(--card2);color:var(--text)">🧠 Poproś AI o analizę kanału</button>
+    <div id="analysis" class="muted" style="margin-top:10px;white-space:pre-wrap"></div>
+  </div>
+  <div id="vids"></div>
+</section>
+
+<section class="view" id="v-ustawienia">
+  <div class="card">
+    <label>Klucz Gemini API</label>
+    <input id="apiKey" type="password" placeholder="Wklej klucz z aistudio.google.com" autocomplete="off">
+    <button class="main" id="saveKey">Zapisz i sprawdź</button>
+    <p class="muted" id="keyInfo"></p>
+  </div>
+  <div class="card">
+    <label style="margin-top:0">Nazwa kanału (znak wodny na filmiku)</label>
+    <input id="chan" placeholder="@twojkanal">
+    <div class="check"><input type="checkbox" id="voice" checked><span>Głos lektora AI (jeśli niedostępny, film powstanie z samymi napisami)</span></div>
+  </div>
+  <div class="card">
+    <h3 style="margin:0 0 6px;font-size:16px">Kopia zapasowa</h3>
+    <div class="row"><button id="exportBtn">Zapisz kopię</button><button id="importBtn">Wczytaj kopię</button></div>
+    <input type="file" id="importFile" accept=".json" style="display:none">
+  </div>
+</section>
+
+<nav>
+  <button data-v="dzis" class="on"><b>🎬</b>Dziś</button>
+  <button data-v="wyniki"><b>📈</b>Wyniki</button>
+  <button data-v="ustawienia"><b>⚙</b>Ustawienia</button>
+</nav>
+<canvas id="cv" width="720" height="1280"></canvas>
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const S = {
+  get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){ toast('Brak miejsca w pamięci'); } }
+};
+const esc = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(t,ms=2800){ const el=$('toast'); el.textContent=t; el.style.display='block'; clearTimeout(toast.t); toast.t=setTimeout(()=>el.style.display='none',ms); }
+
+// klucz współdzielony ze Stronka AI (ten sam adres)
+let cfg = S.get('shorts_cfg', {chan:'', voice:true});
+let shared = S.get('settings', {key:'', model:''});
+let videos = S.get('shorts_videos', []);
+let current = null, currentBlob = null;
+
+const CATS = {
+  'Ciekawostki': {hue:200, desc:'zaskakujące, prawdziwe fakty o świecie, nauce, ludzkim ciele, zwierzętach, kosmosie'},
+  'Minecraft': {hue:110, desc:'triki, sekrety, mało znane mechaniki i ciekawostki z gry Minecraft (aktualna wersja Java/Bedrock)'},
+  'Tajemnice i historia': {hue:280, desc:'prawdziwe zagadki, dziwne wydarzenia i historie z przeszłości (bez makabry i drastycznych szczegółów)'},
+  'Quizy i zagadki': {hue:35, desc:'krótki quiz lub zagadka logiczna z odliczaniem i odpowiedzią na końcu, zachęta do komentowania'}
+};
+Object.keys(CATS).forEach(c=>$('catPick').insertAdjacentHTML('beforeend', `<option>${c}</option>`));
+
+// ---------- nawigacja ----------
+function show(v){
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));
+  $('v-'+v).classList.add('on');
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on', b.dataset.v===v));
+  if(v==='wyniki') renderResults();
+  if(v==='dzis') renderPlan();
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+
+// ---------- strategia: co działa ----------
+function score(v){ return (+v.views?.yt||0) + (+v.views?.tt||0); }
+function rated(){ return videos.filter(v=>v.views && (v.views.yt!=='' || v.views.tt!=='') && (v.views.yt!=null||v.views.tt!=null)); }
+function catStats(){
+  const st = {};
+  Object.keys(CATS).forEach(c=>st[c]={n:0, rated:0, sum:0});
+  videos.forEach(v=>{ if(!st[v.cat]) return; st[v.cat].n++; });
+  rated().forEach(v=>{ if(!st[v.cat]) return; st[v.cat].rated++; st[v.cat].sum+=score(v); });
+  Object.values(st).forEach(s=>s.avg = s.rated ? Math.round(s.sum/s.rated) : null);
+  return st;
+}
+function chooseCat(){
+  const st = catStats(), cats = Object.keys(CATS);
+  const untested = cats.filter(c=>st[c].rated<2);
+  if(untested.length){
+    const c = untested.sort((a,b)=>st[a].n-st[b].n)[0];
+    return {cat:c, why:`Testuję temat „${c}” — każdy temat dostaje kilka prób, zanim AI zdecyduje, co działa.`};
+  }
+  const best = cats.sort((a,b)=>st[b].avg-st[a].avg)[0];
+  if(Math.random()<0.25){
+    const others = cats.filter(c=>c!==best); const c = others[Math.floor(Math.random()*others.length)];
+    return {cat:c, why:`Najlepiej idzie „${best}”, ale co jakiś czas sprawdzam inne tematy — gusta widzów się zmieniają. Dziś: „${c}”.`};
+  }
+  return {cat:best, why:`Najwięcej wyświetleń ma „${best}” (średnio ${st[best].avg}), więc robię więcej tego.`};
+}
+function renderPlan(){
+  const waiting = videos.filter(v=>v.published && !v.views && Date.now()-v.published > 2*864e5);
+  let h = '';
+  if(waiting.length) h += `<p style="margin:0 0 8px;color:var(--text)">📊 <b>${waiting.length}</b> filmik(ów) czeka na wpisanie wyświetleń — wejdź w <b>Wyniki</b>. Dzięki temu AI uczy się, co działa.</p>`;
+  h += videos.length ? `Zrobione filmiki: <b>${videos.length}</b>. ` : 'Pierwszy filmik! ';
+  h += 'Najlepiej wrzucać 1 dziennie, o podobnej porze.';
+  $('plan').innerHTML = h;
+}
+
+// ---------- Gemini ----------
+async function gem(model, body){
+  if(!shared.key) throw new Error('Wklej klucz Gemini w Ustawieniach.');
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(shared.key)}`,
+    {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  const d = await r.json().catch(()=>({}));
+  if(!r.ok){
+    if(r.status===429) throw new Error('Wyczerpany darmowy limit AI na teraz. Spróbuj za kilka minut lub jutro.');
+    throw new Error(d.error?.message || ('Błąd AI '+r.status));
+  }
+  return d;
+}
+function textModel(){ return shared.model || 'gemini-2.5-flash'; }
+async function gemJSON(prompt){
+  const d = await gem(textModel(), {contents:[{role:'user',parts:[{text:prompt}]}], generationConfig:{temperature:1, responseMimeType:'application/json'}});
+  const t = (d.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+  const m = t.match(/\{[\s\S]*\}/); if(!m) throw new Error('AI zwróciło zły format. Spróbuj jeszcze raz.');
+  return JSON.parse(m[0]);
+}
+
+function historyContext(cat){
+  const same = videos.filter(v=>v.cat===cat).slice(-25).map(v=>'- '+v.title).join('\n') || '(brak)';
+  const top = rated().sort((a,b)=>score(b)-score(a)).slice(0,5).map(v=>`- ${v.title} (${score(v)} wyśw.)`).join('\n') || '(jeszcze brak danych)';
+  const flop = rated().sort((a,b)=>score(a)-score(b)).slice(0,3).map(v=>`- ${v.title} (${score(v)} wyśw.)`).join('\n') || '(jeszcze brak danych)';
+  return {same, top, flop};
+}
+
+async function writeScript(cat){
+  const h = historyContext(cat);
+  return gemJSON(`Jesteś twórcą viralowych YouTube Shorts i TikToków po polsku. Temat kanału na dziś: ${cat} — ${CATS[cat].desc}.
+Napisz scenariusz filmiku pionowego, 25–40 sekund.
+Zasady:
+- Pierwsze zdanie to mocny haczyk (max 8 słów), który zatrzymuje przewijanie.
+- Tylko prawdziwe, sprawdzalne fakty. Jeśli nie masz pewności — wybierz inny temat. Żadnych treści szokujących, drastycznych ani niebezpiecznych do naśladowania.
+- Prosty, energiczny język, krótkie zdania. Ostatnia scena: pytanie lub zachęta do komentarza/obserwacji.
+- Nie powtarzaj tematów, które już były:\n${h.same}
+- Najlepiej oceniane wcześniej filmiki (inspiruj się stylem, nie kopiuj):\n${h.top}
+- Najsłabsze (unikaj podobnych):\n${h.flop}
+Zwróć JSON:
+{"title":"tytuł do 70 znaków z 1 emoji","scenes":[{"text":"zdanie mówione przez lektora (max 18 słów)","caption":"krótki napis na ekranie, max 7 słów","emoji":"1 emoji pasujące do sceny"}],"description":"opis 1-2 zdania","hashtags":["#shorts","..."]}
+Liczba scen: 5–8.`);
+}
+
+async function review(script, cat){
+  return gemJSON(`Jesteś surowym redaktorem krótkich filmików (Shorts/TikTok). Oceń scenariusz z tematu „${cat}”.
+Kryteria: czy haczyk w 1. scenie zatrzymuje przewijanie, czy fakty są prawdziwe, czy tempo jest szybkie, czy końcówka zachęca do komentarza, czy napisy są krótkie, czy jest bezpieczny i zgodny z zasadami platform.
+Scenariusz: ${JSON.stringify(script)}
+Zwróć JSON: {"score": liczba 1-10, "problems":"krótko po polsku co jest słabe", "improved": poprawiona wersja w tym samym formacie co scenariusz (zawsze ją dołącz, popraw fakty jeśli są wątpliwe)}`);
+}
+
+// ---------- głos (Gemini TTS) ----------
+async function ttsModel(){
+  const ms = S.get('models_all', []);
+  return ms.find(m=>/flash.*tts/.test(m)) || ms.find(m=>/tts/.test(m)) || 'gemini-2.5-flash-preview-tts';
+}
+async function makeVoice(text){
+  const d = await gem(await ttsModel(), {
+    contents:[{parts:[{text:'Przeczytaj po polsku, energicznie i wyraźnie, jak lektor viralowego filmiku:\n'+text}]}],
+    generationConfig:{responseModalities:['AUDIO'], speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Puck'}}}}
+  });
+  const part = (d.candidates?.[0]?.content?.parts||[]).find(p=>p.inlineData);
+  if(!part) throw new Error('brak audio');
+  const rate = +((part.inlineData.mimeType||'').match(/rate=(\d+)/)?.[1] || 24000);
+  const bin = atob(part.inlineData.data); const n = bin.length>>1;
+  const f = new Float32Array(n);
+  for(let i=0;i<n;i++){ let s = bin.charCodeAt(2*i) | (bin.charCodeAt(2*i+1)<<8); if(s>=32768) s-=65536; f[i]=s/32768; }
+  return {pcm:f, rate};
+}
+
+// ---------- render wideo ----------
+function wrap(ctx, text, maxW){
+  const words = text.split(/\s+/), lines=[]; let line='';
+  for(const w of words){ const t = line?line+' '+w:w; if(ctx.measureText(t).width>maxW && line){ lines.push(line); line=w; } else line=t; }
+  if(line) lines.push(line); return lines;
+}
+function pickMime(prefer){
+  const mp4 = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a','video/mp4'];
+  const webm = ['video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm'];
+  const c = prefer==='webm' ? webm.concat(mp4) : mp4.concat(webm);
+  return c.find(m=>window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+}
+function playable(blob){
+  return new Promise(res=>{
+    if(!blob || blob.size < 20000) return res(false);
+    const v = document.createElement('video'); v.muted = true; v.playsInline = true;
+    const url = URL.createObjectURL(blob);
+    const end = ok=>{ clearTimeout(t); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); res(ok); };
+    const t = setTimeout(()=>end(false), 8000);
+    v.onloadeddata = ()=>end(v.videoWidth>0);
+    v.onerror = ()=>end(false);
+    v.src = url; v.load();
+  });
+}
+let lastMime = '';
+async function render(script, cat, voice, prefer){
+  const cv = $('cv'), ctx = cv.getContext('2d'), W=cv.width, H=cv.height;
+  const scenes = script.scenes;
+  let total, starts=[], ac=null, src=null, dest=null;
+  const lens = scenes.map(s=>Math.max(8, (s.text||s.caption||'').length));
+  const sumL = lens.reduce((a,b)=>a+b,0);
+  if(voice){
+    ac = new (window.AudioContext||window.webkitAudioContext)();
+    const buf = ac.createBuffer(1, voice.pcm.length, voice.rate); buf.copyToChannel(voice.pcm, 0);
+    total = buf.duration + 0.8;
+    src = ac.createBufferSource(); src.buffer = buf; dest = ac.createMediaStreamDestination(); src.connect(dest);
+  } else total = Math.min(45, Math.max(20, sumL/14));
+  let acc=0.2; lens.forEach(l=>{ starts.push(acc); acc += (total-0.8)*l/sumL; }); starts.push(total);
+
+  const stream = cv.captureStream(30);
+  if(dest) dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  const mime = pickMime(prefer); lastMime = mime; if(!window.MediaRecorder) throw new Error('Ta przeglądarka nie umie nagrywać wideo. Użyj Chrome.');
+  const rec = new MediaRecorder(stream, mime?{mimeType:mime, videoBitsPerSecond:4e6}:{});
+  const chunks=[]; rec.ondataavailable = e=>e.data.size&&chunks.push(e.data);
+  const done = new Promise(r=>rec.onstop=r);
+  const hue = CATS[cat]?.hue ?? 200;
+  const chan = cfg.chan || '';
+
+  rec.start(250); if(src){ await ac.resume(); src.start(); }
+  const t0 = performance.now();
+  await new Promise(resolve=>{
+    function frame(){
+      const t = (performance.now()-t0)/1000;
+      let i = starts.findIndex((s,k)=>t>=s && t<starts[k+1]); if(i<0) i = t<starts[0]?0:scenes.length-1;
+      i = Math.min(i, scenes.length-1);
+      const sc = scenes[i], lt = t - starts[i];
+      // tło
+      const g = ctx.createLinearGradient(0,0,W*Math.cos(t*.3)*.5+W*.5,H);
+      g.addColorStop(0, `hsl(${hue+Math.sin(t*.5)*20},70%,22%)`); g.addColorStop(1, `hsl(${hue+60},80%,8%)`);
+      ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+      for(let k=0;k<14;k++){ ctx.fillStyle=`hsla(${hue+k*9},90%,70%,.06)`; const x=(k*173+t*25*(k%3+1))%(W+200)-100, y=(k*311+t*18)%(H+200)-100; ctx.beginPath(); ctx.arc(x,y,60+k*6,0,7); ctx.fill(); }
+      // emoji
+      const pop = Math.min(1, lt/0.35), sc2 = 0.6+0.4*(1-Math.pow(1-pop,3)) + Math.sin(t*3)*0.02;
+      ctx.save(); ctx.translate(W/2, 430); ctx.scale(sc2,sc2); ctx.font='240px serif'; ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(sc.emoji||'✨',0,0); ctx.restore();
+      // napis
+      ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineJoin='round';
+      ctx.font='900 66px system-ui, sans-serif';
+      const lines = wrap(ctx, (sc.caption||sc.text||'').toUpperCase(), W-90);
+      const a = Math.min(1, lt/0.25);
+      ctx.globalAlpha=a;
+      lines.forEach((ln,k)=>{ const y = 800 + (k-(lines.length-1)/2)*82 + (1-a)*30;
+        ctx.lineWidth=14; ctx.strokeStyle='rgba(0,0,0,.85)'; ctx.strokeText(ln,W/2,y);
+        ctx.fillStyle = k===0 && i===0 ? '#ffd23f' : '#fff'; ctx.fillText(ln,W/2,y); });
+      // napisy lektora (mniejsze)
+      if(sc.text && sc.text!==sc.caption){
+        ctx.font='600 34px system-ui, sans-serif'; const sl = wrap(ctx, sc.text, W-110).slice(0,4);
+        sl.forEach((ln,k)=>{ const y=1040+k*44; ctx.lineWidth=8; ctx.strokeStyle='rgba(0,0,0,.7)'; ctx.strokeText(ln,W/2,y); ctx.fillStyle='rgba(255,255,255,.92)'; ctx.fillText(ln,W/2,y); });
+      }
+      ctx.globalAlpha=1;
+      // pasek postępu + znak wodny
+      ctx.fillStyle='rgba(255,255,255,.18)'; ctx.fillRect(40,H-70,W-80,10);
+      ctx.fillStyle='#ff3d71'; ctx.fillRect(40,H-70,(W-80)*Math.min(1,t/total),10);
+      if(chan){ ctx.font='600 30px system-ui'; ctx.fillStyle='rgba(255,255,255,.6)'; ctx.fillText(chan, W/2, H-115); }
+      if(t<total) requestAnimationFrame(frame); else resolve();
+    }
+    requestAnimationFrame(frame);
+  });
+  rec.stop(); await done; if(ac) ac.close();
+  return new Blob(chunks, {type: (mime||'video/webm').split(';')[0]});
+}
+
+// ---------- główny przepływ ----------
+function log(h){ $('logCard').style.display='block'; $('log').innerHTML = h; }
+$('makeBtn').onclick = async ()=>{
+  if(!shared.key){ show('ustawienia'); return toast('Najpierw wklej klucz Gemini', 3500); }
+  $('makeBtn').disabled = true; $('result').style.display='none';
+  const steps = [];
+  const step = (t, spin=true)=>{ steps.push(t); log(steps.map((s,k)=>(k===steps.length-1&&spin?'<span class="spin"></span>':'✓ ')+s).join('<br>')); };
+  try{
+    const pick = $('catPick').value==='auto' ? chooseCat() : {cat:$('catPick').value, why:'Temat wybrany ręcznie.'};
+    step(`<b>Temat:</b> ${esc(pick.cat)}<br><span style="font-size:13px">${esc(pick.why)}</span>`, false);
+    step('AI pisze scenariusz…');
+    let script = await writeScript(pick.cat);
+    step('AI-redaktor sprawdza jakość…');
+    const rv = await review(script, pick.cat);
+    if(rv.improved?.scenes?.length && (rv.score<8)) script = rv.improved;
+    step(`Ocena redaktora: <b>${rv.score}/10</b>${rv.score<8?' → poprawiono scenariusz':''}${rv.problems?'<br><span style="font-size:13px">'+esc(rv.problems)+'</span>':''}`, false);
+    if(!script.scenes?.length) throw new Error('Pusty scenariusz, spróbuj jeszcze raz.');
+    let voice = null;
+    if(cfg.voice){
+      step('Nagrywam głos lektora…');
+      try{ voice = await makeVoice(script.scenes.map(s=>s.text).join(' ')); }
+      catch(e){ step('Głos niedostępny ('+esc(e.message)+') — robię film z napisami', false); }
+    }
+    step('Montuję filmik… <b>nie wyłączaj ekranu</b>');
+    let blob = await render(script, pick.cat, voice);
+    if(!(await playable(blob))){
+      step(`Format ${esc((lastMime||'?').split(';')[0])} nie działa na tym telefonie — montuję ponownie w innym formacie…`);
+      const alt = (lastMime||'').includes('mp4') ? 'webm' : 'mp4';
+      blob = await render(script, pick.cat, voice, alt);
+      if(!(await playable(blob))) throw new Error(`Telefon nie umie odtworzyć nagranego filmu (${esc(lastMime)}, ${Math.round(blob.size/1024)} KB). Wyślij mi zrzut tego komunikatu.`);
+    }
+    currentBlob = blob;
+    current = {id:Date.now().toString(36), date:Date.now(), cat:pick.cat, title:script.title, desc:(script.description||'')+'\n\n'+(script.hashtags||['#shorts']).join(' '), score:rv.score, voice:!!voice, published:null, views:null};
+    videos.push(current); S.set('shorts_videos', videos);
+    step(`Gotowe! 🎉 <span style="font-size:13px">(${esc(blob.type)}, ${Math.round(blob.size/1024)} KB)</span>`, false);
+    $('out').src = URL.createObjectURL(blob);
+    $('oTitle').textContent = current.title; $('oDesc').textContent = current.desc;
+    $('result').style.display='block';
+    setTimeout(()=>$('result').scrollIntoView({behavior:'smooth'}), 200);
+  }catch(e){
+    step('<span style="color:#fca5a5">Błąd: '+esc(e.message)+'</span>', false);
+  }
+  $('makeBtn').disabled = false; renderPlan();
+};
+
+function fileOf(){ const ext = currentBlob.type.includes('mp4')?'mp4':'webm'; return new File([currentBlob], 'short-'+current.id+'.'+ext, {type:currentBlob.type}); }
+$('shareBtn').onclick = async ()=>{
+  if(!currentBlob) return;
+  try{ await navigator.clipboard.writeText(current.title); toast('Tytuł skopiowany — wklej go w aplikacji'); }catch(e){}
+  const f = fileOf();
+  if(navigator.canShare && navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f]}); }catch(e){} }
+  else $('dlBtn').onclick();
+};
+$('dlBtn').onclick = ()=>{ if(!currentBlob) return; const a=document.createElement('a'); a.href=URL.createObjectURL(currentBlob); a.download=fileOf().name; a.click(); };
+$('pubBtn').onclick = ()=>{ if(!current) return; current.published = Date.now(); S.set('shorts_videos', videos); toast('Zapisane! Za 2 dni wpisz wyświetlenia w zakładce Wyniki.', 3500); };
+document.addEventListener('click', async e=>{
+  const id = e.target.dataset?.copy; if(!id) return;
+  try{ await navigator.clipboard.writeText($(id).textContent); toast('Skopiowano'); }catch(err){ toast('Nie udało się skopiować'); }
+});
+
+// ---------- wyniki ----------
+function renderResults(){
+  const st = catStats(); const max = Math.max(1, ...Object.values(st).map(s=>s.avg||0));
+  $('stats').innerHTML = Object.entries(st).map(([c,s])=>`
+    <div class="stat"><div><span>${esc(c)}</span><span class="muted">${s.avg!=null?s.avg+' śr. wyśw.':'brak danych'} · ${s.n} film.</span></div>
+    <div style="background:var(--card2);border-radius:5px"><div class="bar" style="width:${s.avg?Math.max(4,s.avg/max*100):0}%"></div></div></div>`).join('')
+    + `<p class="muted">Każdy temat dostaje min. 2 próby. Potem AI robi głównie to, co ma najwięcej wyświetleń, a co 4. filmik testuje coś innego.</p>`;
+  const list = videos.slice().reverse();
+  $('vids').innerHTML = list.length ? list.map(v=>`
+    <div class="card vid">
+      <h3>${esc(v.title)}</h3>
+      <span class="tag">${esc(v.cat)}</span><span class="tag">${new Date(v.date).toLocaleDateString('pl-PL')}</span><span class="tag">${v.published?'opublikowany':'nieopublikowany'}</span>
+      <div class="row" style="margin-top:8px">
+        <div><label style="margin-top:0">Wyśw. YouTube</label><input type="number" inputmode="numeric" data-v="${v.id}" data-k="yt" value="${v.views?.yt??''}"></div>
+        <div><label style="margin-top:0">Wyśw. TikTok</label><input type="number" inputmode="numeric" data-v="${v.id}" data-k="tt" value="${v.views?.tt??''}"></div>
+      </div>
+    </div>`).join('') : '<div class="empty">Nie ma jeszcze filmików. Zrób pierwszy w zakładce Dziś.</div>';
+}
+$('vids').addEventListener('change', e=>{
+  const v = videos.find(x=>x.id===e.target.dataset.v); if(!v) return;
+  v.views = v.views || {}; v.views[e.target.dataset.k] = e.target.value===''?'':+e.target.value;
+  if(!v.published) v.published = v.date;
+  S.set('shorts_videos', videos); renderResults(); toast('Zapisane — AI uwzględni to przy kolejnych filmikach');
+});
+$('analyzeBtn').onclick = async ()=>{
+  if(rated().length<3) return toast('Wpisz wyświetlenia dla min. 3 filmików', 3000);
+  $('analyzeBtn').disabled=true; $('analysis').innerHTML='<span class="spin"></span>Analizuję…';
+  try{
+    const data = rated().map(v=>`${v.cat} | ${v.title} | YT:${v.views.yt||0} TT:${v.views.tt||0}`).join('\n');
+    const r = await gemJSON(`Przeanalizuj wyniki kanału z Shortsami/TikTokami (temat | tytuł | wyświetlenia):\n${data}\nZwróć JSON {"analysis":"po polsku, max 8 krótkich punktów: co działa, co nie, jakie tematy i haczyki robić dalej, czy coś zmienić"}`);
+    $('analysis').textContent = r.analysis || '';
+  }catch(e){ $('analysis').textContent = 'Błąd: '+e.message; }
+  $('analyzeBtn').disabled=false;
+};
+
+// ---------- ustawienia ----------
+$('apiKey').value = shared.key || '';
+$('chan').value = cfg.chan || ''; $('voice').checked = cfg.voice !== false;
+$('keyInfo').textContent = shared.key ? 'Klucz zapisany ✓ (wspólny ze Stronka AI)' : '';
+$('chan').oninput = ()=>{ cfg.chan=$('chan').value.trim(); S.set('shorts_cfg', cfg); };
+$('voice').onchange = ()=>{ cfg.voice=$('voice').checked; S.set('shorts_cfg', cfg); };
+$('saveKey').onclick = async ()=>{
+  const key = $('apiKey').value.trim(); if(!key) return toast('Wklej klucz');
+  $('saveKey').disabled=true;
+  try{
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key='+encodeURIComponent(key));
+    const d = await r.json(); if(!r.ok) throw new Error(d.error?.message||'Zły klucz');
+    const all = (d.models||[]).map(m=>m.name.replace('models/',''));
+    const text = all.filter(n=>/^gemini/.test(n) && !/(image|tts|audio|live|embedding|robotics|computer)/.test(n));
+    const pick = text.find(n=>/flash/.test(n) && !/(lite|preview|exp|\d{3}$)/.test(n)) || text.find(n=>/flash/.test(n)) || text[0];
+    shared = {...S.get('settings',{}), key, model: pick}; S.set('settings', shared); S.set('models_all', all);
+    $('keyInfo').textContent = 'Klucz działa ✓ Model: '+pick; toast('Klucz działa ✓');
+  }catch(e){ toast('Błąd: '+e.message, 4000); }
+  $('saveKey').disabled=false;
+};
+$('exportBtn').onclick = ()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify({videos,cfg})],{type:'application/json'})); a.download='shorts-ai-kopia.json'; a.click(); };
+$('importBtn').onclick = ()=>$('importFile').click();
+$('importFile').onchange = async e=>{
+  try{ const d = JSON.parse(await e.target.files[0].text()); if(!confirm('Wczytać kopię?')) return; videos=d.videos||[]; cfg=d.cfg||cfg; S.set('shorts_videos',videos); S.set('shorts_cfg',cfg); toast('Wczytano'); }
+  catch(err){ toast('Zły plik kopii'); }
+};
+
+renderPlan();
+if(!shared.key) setTimeout(()=>toast('Wklej klucz Gemini w Ustawieniach', 3500), 600);
+</script>
+</body>
+</html>
